@@ -1,0 +1,1 @@
+# Makes pytest find main.py in this folder
