@@ -1,6 +1,7 @@
 import os
 import socket
 from contextlib import asynccontextmanager
+from drops_router import create_drops_router
 
 import jwt
 from fastapi import Depends, FastAPI, HTTPException
@@ -93,3 +94,9 @@ def me(user: dict = Depends(current_user)):
 @app.get("/admin/ping")
 def admin_ping(user: dict = Depends(require_admin)):
     return {"status": "ok", "admin": user["email"]}
+app.include_router(
+    create_drops_router(
+        current_user=current_user,
+        require_admin=require_admin,
+    )
+)
