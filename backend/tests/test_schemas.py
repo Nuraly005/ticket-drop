@@ -1,6 +1,4 @@
 
-from decimal import Decimal
-
 import pytest
 from pydantic import ValidationError
 
@@ -9,24 +7,34 @@ from schemas import DropCreate
 
 def valid_drop_data():
     return {
-        "title": "Music Festival",
+        "title": "Winter Rave",
         "city": "Almaty",
-        "event_at": "2026-12-20T18:00:00+05:00",
-        "start_at": "2026-12-10T10:00:00+05:00",
-        "end_at": "2026-12-19T20:00:00+05:00",
-        "total_tickets": 1000,
+        "starts_at": "2026-12-10T10:00:00+05:00",
+        "ends_at": "2026-12-10T14:00:00+05:00",
         "max_per_user": 4,
-        "price": "15000.00",
+        "tiers": [
+            {
+                "name": "GA",
+                "price_cents": 15000,
+                "total_qty": 100,
+            },
+            {
+                "name": "VIP",
+                "price_cents": 40000,
+                "total_qty": 20,
+            },
+        ],
     }
 
 
 def test_valid_drop():
     drop = DropCreate(**valid_drop_data())
 
-    assert drop.title == "Music Festival"
+    assert drop.title == "Winter Rave"
     assert drop.city == "Almaty"
-    assert drop.total_tickets == 1000
-    assert drop.price == Decimal("15000.00")
+    assert len(drop.tiers) == 2
+    assert drop.tiers[0].price_cents == 15000
+    assert drop.tiers[1].total_qty == 20
 
 
 @pytest.mark.parametrize(
@@ -34,12 +42,10 @@ def test_valid_drop():
     [
         ("title", ""),
         ("city", ""),
-        ("total_tickets", 0),
-        ("total_tickets", -1),
         ("max_per_user", 0),
-        ("max_per_user", 1001),
-        ("price", -100),
-        ("price", 0),
+        ("max_per_user", -1),
+        ("max_per_user", 121),
+        ("tiers", []),
     ],
 )
 def test_invalid_drop_fields(field, value):
@@ -50,17 +56,36 @@ def test_invalid_drop_fields(field, value):
         DropCreate(**data)
 
 
-def test_invalid_sale_period():
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("name", ""),
+        ("price_cents", -1),
+        ("total_qty", 0),
+        ("total_qty", -1),
+        ("price_cents", 2147483648),
+        ("total_qty", 2147483648),
+    ],
+)
+def test_invalid_tier_fields(field, value):
     data = valid_drop_data()
-    data["start_at"] = data["end_at"]
+    data["tiers"][0][field] = value
 
     with pytest.raises(ValidationError):
         DropCreate(**data)
 
 
-def test_sale_ends_after_event():
+def test_invalid_sale_period():
     data = valid_drop_data()
-    data["end_at"] = "2026-12-25T10:00:00+05:00"
+    data["starts_at"] = data["ends_at"]
+
+    with pytest.raises(ValidationError):
+        DropCreate(**data)
+
+
+def test_reversed_sale_period():
+    data = valid_drop_data()
+    data["starts_at"] = "2026-12-11T10:00:00+05:00"
 
     with pytest.raises(ValidationError):
         DropCreate(**data)
@@ -68,7 +93,15 @@ def test_sale_ends_after_event():
 
 def test_datetime_without_timezone():
     data = valid_drop_data()
-    data["start_at"] = "2026-12-10T10:00:00"
+    data["starts_at"] = "2026-12-10T10:00:00"
+
+    with pytest.raises(ValidationError):
+        DropCreate(**data)
+
+
+def test_duplicate_tier_names():
+    data = valid_drop_data()
+    data["tiers"][1]["name"] = "GA"
 
     with pytest.raises(ValidationError):
         DropCreate(**data)
@@ -80,3 +113,21 @@ def test_unknown_field():
 
     with pytest.raises(ValidationError):
         DropCreate(**data)
+
+
+def test_free_ticket():
+    data = valid_drop_data()
+    data["tiers"][0]["price_cents"] = 0
+
+    drop = DropCreate(**data)
+
+    assert drop.tiers[0].price_cents == 0
+
+
+def test_exact_ticket_limit():
+    data = valid_drop_data()
+    data["max_per_user"] = 120
+
+    drop = DropCreate(**data)
+
+    assert drop.max_per_user == 120
