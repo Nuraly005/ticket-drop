@@ -5,11 +5,17 @@ stock is changed with an atomic conditional UPDATE: a second transaction waits
 for the row lock and then re-checks the WHERE condition on the new row version.
 
 Lock order is always: order -> hold -> ticket tier (avoids deadlocks).
+Queue admission (core module, Redis) is checked AFTER the idempotency key,
+so a retry of a successful hold still gets the stored response even though
+the user has already left the queue.
 """
 import uuid
 from datetime import timedelta
 
+import redis
+
 import idempotency
+import queue_service
 from db import get_conn
 from idempotency import ServiceError
 
@@ -53,12 +59,30 @@ def release_hold(conn, hold_id, new_status):
 
 
 def create_hold(user_id, drop_id, tier_id, qty, idem_key):
+    replayed, status_code, body = _create_hold_tx(user_id, drop_id, tier_id, qty, idem_key)
+    if not replayed:
+        # The transaction is committed: free the queue slot for the next user.
+        # A Redis error here must not turn a successful purchase into a failure;
+        # the user just stays in the queue (accepted anomaly).
+        try:
+            queue_service.leave_queue(drop_id, user_id)
+        except redis.exceptions.RedisError:
+            pass
+    return status_code, body
+
+
+def _create_hold_tx(user_id, drop_id, tier_id, qty, idem_key):
+    """One transaction. Returns (replayed, status_code, body)."""
     endpoint = f"POST /drops/{drop_id}/hold"
     payload = {"tier_id": tier_id, "qty": qty}
     with get_conn() as conn:
         saved = idempotency.begin(conn, user_id, idem_key, endpoint, payload)
         if saved is not None:
-            return saved
+            return True, saved[0], saved[1]
+
+        # Redis errors propagate and become 503 (see main.py).
+        if not queue_service.is_admitted(drop_id, user_id):
+            raise ServiceError(403, "You are not admitted from the queue yet")
 
         drop = conn.execute(
             "SELECT status, max_per_user FROM drops WHERE id = %s", (drop_id,)
@@ -120,7 +144,7 @@ def create_hold(user_id, drop_id, tier_id, qty, idem_key):
             "expires_at": expires_at.isoformat(),
         }
         idempotency.finish(conn, user_id, idem_key, 201, body)
-        return 201, body
+        return False, 201, body
 
 
 def _lock_order(conn, order_id, user_id):
