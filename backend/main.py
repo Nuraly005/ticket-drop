@@ -1,6 +1,6 @@
-import os
+
 import socket
-from contextlib import asynccontextmanager
+
 
 import jwt
 from fastapi import Depends, FastAPI, HTTPException
@@ -9,23 +9,10 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 import security
 import users_repo
-from db import init_db
-
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@example.com")
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "Admin12345!")
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    init_db()
-    # TEMPORARY admin seed (storage module will replace it with a proper seed script)
-    users_repo.create_user(
-        ADMIN_EMAIL, security.hash_password(ADMIN_PASSWORD), "admin"
-    )
-    yield
 
-
-app = FastAPI(title="Ticket Drop", lifespan=lifespan)
+app = FastAPI(title="Ticket Drop")
 bearer = HTTPBearer()
 
 
