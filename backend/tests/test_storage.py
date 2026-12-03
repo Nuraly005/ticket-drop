@@ -78,7 +78,7 @@ def make_users(n):
     return [r[0] for r in rows]
 
 
-def make_drop(seats=10, status="open", starts_in="3 days", max_per_user=4):
+def make_drop(seats=10, status="open", starts_in="-1 hour", max_per_user=4):
     admin = sql(
         "INSERT INTO users (email, password_hash, role) "
         "VALUES ('admin@test.com', 'x', 'admin') "
@@ -131,10 +131,22 @@ def test_hold_sold_out_returns_409_and_stock_unchanged():
     assert available(tier_id) == 1
 
 
-def test_hold_on_drop_that_is_not_open_returns_409():
+def test_hold_before_sales_window_returns_409():
     (user,) = make_users(1)
-    drop_id, tier_id = make_drop(status="scheduled")
+    drop_id, tier_id = make_drop(status="scheduled", starts_in="3 days")
     assert status_of(orders_service.create_hold, user, drop_id, tier_id, 1, "k1") == 409
+
+
+def test_hold_on_drop_closed_by_admin_returns_409():
+    (user,) = make_users(1)
+    drop_id, tier_id = make_drop(status="closed")
+    assert status_of(orders_service.create_hold, user, drop_id, tier_id, 1, "k1") == 409
+
+
+def test_scheduled_drop_opens_by_time_without_a_worker():
+    (user,) = make_users(1)
+    drop_id, tier_id = make_drop(status="scheduled", starts_in="-1 minute")
+    assert status_of(orders_service.create_hold, user, drop_id, tier_id, 1, "k1") == 201
 
 
 def test_hold_with_tier_from_other_drop_returns_404():
@@ -351,9 +363,9 @@ def test_cancel_pending_order_returns_seats():
     assert available(tier_id) == 5
 
 
-def test_cancel_paid_order_early_is_refunded():
+def test_cancel_paid_order_while_drop_open_is_refunded():
     (user,) = make_users(1)
-    drop_id, tier_id = make_drop(seats=5, starts_in="3 days")
+    drop_id, tier_id = make_drop(seats=5)
     order_id = _hold(user, drop_id, tier_id, qty=2)
     orders_service.pay_order(user, order_id)
 
@@ -364,11 +376,13 @@ def test_cancel_paid_order_early_is_refunded():
     assert sql("SELECT status FROM payments")[0][0] == "refunded"
 
 
-def test_cancel_paid_order_too_late_returns_409():
+def test_cancel_paid_order_after_sales_ended_returns_409():
     (user,) = make_users(1)
-    drop_id, tier_id = make_drop(seats=5, starts_in="2 hours")
+    drop_id, tier_id = make_drop(seats=5)
     order_id = _hold(user, drop_id, tier_id, qty=2)
     orders_service.pay_order(user, order_id)
+    sql("UPDATE drops SET starts_at = now() - interval '2 days', "
+        "ends_at = now() - interval '1 minute' WHERE id = %s", (drop_id,))
 
     assert status_of(orders_service.cancel_order, user, order_id) == 409
     assert available(tier_id) == 3
@@ -413,7 +427,7 @@ def test_http_hold_requires_idempotency_key(client):
 
 def test_http_full_flow(client):
     (user,) = make_users(1)
-    drop_id, tier_id = make_drop(starts_in="3 days")
+    drop_id, tier_id = make_drop()
     headers = {**auth(user), "Idempotency-Key": "http-1"}
 
     r = client.post(f"/drops/{drop_id}/hold", json={"tier_id": tier_id, "qty": 1},

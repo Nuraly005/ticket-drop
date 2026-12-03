@@ -12,16 +12,16 @@ def test_pending_order_is_released():
     assert refund_policy("pending", NOW + timedelta(hours=1), NOW) == "release"
 
 
-def test_paid_order_refunded_more_than_24h_before_start():
-    assert refund_policy("paid", NOW + timedelta(days=2), NOW) == "refund"
+def test_paid_order_refunded_while_sales_are_open():
+    assert refund_policy("paid", NOW + timedelta(hours=2), NOW) == "refund"
 
 
-def test_paid_order_refunded_exactly_24h_before_start():
-    assert refund_policy("paid", NOW + timedelta(hours=24), NOW) == "refund"
+def test_paid_order_too_late_when_sales_ended():
+    assert refund_policy("paid", NOW - timedelta(minutes=1), NOW) == "too_late"
 
 
-def test_paid_order_too_late_less_than_24h_before_start():
-    assert refund_policy("paid", NOW + timedelta(hours=23), NOW) == "too_late"
+def test_paid_order_too_late_exactly_at_end():
+    assert refund_policy("paid", NOW, NOW) == "too_late"
 
 
 @pytest.mark.parametrize("status", ["cancelled", "refunded"])
