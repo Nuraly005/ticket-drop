@@ -1,6 +1,9 @@
 
-from redis import Redis
 
+import os
+
+from redis import Redis
+from redis_client import get_redis
 
 JOIN_QUEUE_SCRIPT = """
 local queue_key = KEYS[1]
@@ -123,3 +126,30 @@ class QueueService:
         return self.redis.zcard(
             self.queue_key(drop_id)
         )
+
+# ---------- Queue Admission ----------
+
+ADMISSION_WINDOW = int(
+    os.getenv("ADMISSION_WINDOW", "20")
+)
+
+
+def _service() -> QueueService:
+    return QueueService(get_redis())
+
+
+def is_admitted(drop_id: int, user_id: int) -> bool:
+    """Check whether the user is inside the admission window."""
+
+    position = _service().get_position(drop_id, user_id)
+
+    return (
+        position is not None
+        and position <= ADMISSION_WINDOW
+    )
+
+
+def leave_queue(drop_id: int, user_id: int) -> bool:
+    """Remove the user after a successful hold."""
+
+    return _service().remove_user(drop_id, user_id)
