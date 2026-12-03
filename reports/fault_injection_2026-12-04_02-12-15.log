@@ -1,0 +1,14 @@
+=== Fault-injection run 2026-12-04T02:12:15+05:00 ===
+--- setting up drop in database ---
+Using drop=8 tier=8
+--- adding user to queue in Redis ---
+--- sending first purchase, will restart db in 0.2s ---
+ Container ticket-drop-db-1 Restarting 
+ Container ticket-drop-db-1 Started 
+First attempt HTTP: 201
+--- waiting for db to be healthy ---
+db is healthy after 1s
+Second attempt HTTP: 201
+{"qty":1,"hold_id":1,"tier_id":8,"order_id":1,"expires_at":"2026-12-03T21:17:16.829361+00:00","total_cents":1000}
+idempotency_keys rows for this key: 1
+PASS: exactly one idempotency record after db restart + retry
