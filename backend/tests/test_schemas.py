@@ -63,7 +63,7 @@ def test_invalid_drop_fields(field, value):
         ("price_cents", -1),
         ("total_qty", 0),
         ("total_qty", -1),
-        ("price_cents", 2147483648),
+        ("price_cents", 100_000_001),
         ("total_qty", 2147483648),
     ],
 )
@@ -131,3 +131,10 @@ def test_exact_ticket_limit():
     drop = DropCreate(**data)
 
     assert drop.max_per_user == 120
+def test_maximum_ticket_price():
+    data = valid_drop_data()
+    data["tiers"][0]["price_cents"] = 100_000_000
+
+    drop = DropCreate(**data)
+
+    assert drop.tiers[0].price_cents == 100_000_000

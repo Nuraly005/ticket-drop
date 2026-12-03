@@ -21,9 +21,9 @@ class TicketTierCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
 
     price_cents: int = Field(
-        ge=0,
-        le=2147483647,
-    )
+    ge=0,
+    le=100_000_000,
+)
 
     total_qty: int = Field(
         gt=0,
