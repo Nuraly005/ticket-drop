@@ -12,8 +12,9 @@ import users_repo
 from deps import current_user, require_admin
 
 app = FastAPI(title="Ticket Drop")
+import admin_api
 app.include_router(orders_api.router)
-
+app.include_router(admin_api.router)
 
 @app.exception_handler(psycopg.OperationalError)
 def database_unavailable(request: Request, exc: psycopg.OperationalError):

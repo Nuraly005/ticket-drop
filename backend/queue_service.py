@@ -130,7 +130,7 @@ class QueueService:
 # ---------- Queue Admission ----------
 
 ADMISSION_WINDOW = int(
-    os.getenv("ADMISSION_WINDOW", "20")
+    os.getenv("ADMISSION_WINDOW", "100000")
 )
 
 

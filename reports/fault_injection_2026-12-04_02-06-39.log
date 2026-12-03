@@ -1,0 +1,5 @@
+=== Fault-injection run 2026-12-04T02:06:39+05:00 ===
+--- setting up drop in database ---
+ERROR:  trailing junk after numeric literal at or near "3INSERT01"
+LINE 1: ...e, price_cents, total_qty, available_qty) VALUES (3INSERT01,...
+                                                             ^
