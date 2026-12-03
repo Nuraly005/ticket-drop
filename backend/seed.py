@@ -26,7 +26,7 @@ def seed():
 
         drops = [
             # (title, city, status, starts in, tiers)
-            ("Winter Rave", "Almaty", "open", "1 day",
+            ("Winter Rave", "Almaty", "open", "-1 hour",
              [("GA", 15000, 10), ("VIP", 40000, 3)]),
             ("Jazz Night", "Astana", "scheduled", "14 days",
              [("Standard", 8000, 50)]),
@@ -35,7 +35,7 @@ def seed():
             drop_id = conn.execute(
                 "INSERT INTO drops (title, city, status, starts_at, ends_at, created_by) "
                 "VALUES (%s, %s, %s, now() + %s::interval, "
-                "now() + %s::interval + interval '4 hours', %s) RETURNING id",
+                "now() + %s::interval + interval '7 days', %s) RETURNING id",
                 (title, city, status, starts_in, starts_in, admin_id),
             ).fetchone()[0]
             for name, price, qty in tiers:

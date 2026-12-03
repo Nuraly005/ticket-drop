@@ -51,5 +51,5 @@ def pay(
 
 @router.delete("/orders/{order_id}")
 def cancel(order_id: int, user: dict = Depends(current_user)):
-    """Cancel: pending -> seats released; paid -> refund only >= 24h before start."""
+    """Cancel: pending -> seats released; paid -> refunded while the drop is still open."""
     return _run(orders_service.cancel_order, user["id"], order_id)

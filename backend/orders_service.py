@@ -10,7 +10,6 @@ so a retry of a successful hold still gets the stored response even though
 the user has already left the queue.
 """
 import uuid
-from datetime import timedelta
 
 import redis
 
@@ -20,17 +19,21 @@ from db import get_conn
 from idempotency import ServiceError
 
 HOLD_MINUTES = 5
-REFUND_WINDOW = timedelta(hours=24)
 
 
-def refund_policy(order_status, drop_starts_at, now):
-    """Pure business rule for DELETE /orders/{id}. Returns what to do."""
+def refund_policy(order_status, drop_ends_at, now):
+    """Pure business rule for DELETE /orders/{id}. Returns what to do.
+
+    starts_at..ends_at is the sales window of a drop (core module).
+    A paid order can be refunded only while sales are still going,
+    so the returned seats can be sold again.
+    """
     if order_status in ("cancelled", "refunded"):
         return "already_done"
     if order_status == "pending":
         return "release"
     if order_status == "paid":
-        if drop_starts_at - now >= REFUND_WINDOW:
+        if now < drop_ends_at:
             return "refund"
         return "too_late"
     raise ValueError(f"unknown order status: {order_status}")
@@ -84,14 +87,19 @@ def _create_hold_tx(user_id, drop_id, tier_id, qty, idem_key):
         if not queue_service.is_admitted(drop_id, user_id):
             raise ServiceError(403, "You are not admitted from the queue yet")
 
+                # A drop is open inside its sales window (starts_at..ends_at) unless
+        # an admin closed it. Computed from time, so no background job is needed.
         drop = conn.execute(
-            "SELECT status, max_per_user FROM drops WHERE id = %s", (drop_id,)
+            "SELECT status, max_per_user, "
+            "now() >= starts_at AND now() < ends_at "
+            "FROM drops WHERE id = %s",
+            (drop_id,),
         ).fetchone()
         if drop is None:
             raise ServiceError(404, "Drop not found")
-        status, max_per_user = drop
-        if status != "open":
-            raise ServiceError(409, f"Drop is {status}, not open")
+        status, max_per_user, in_sales_window = drop
+        if status == "closed" or not in_sales_window:
+            raise ServiceError(409, "Drop is not open for sales")
 
         tier = conn.execute(
             "SELECT 1 FROM ticket_tiers WHERE id = %s AND drop_id = %s",
@@ -151,7 +159,7 @@ def _lock_order(conn, order_id, user_id):
     # FOR UPDATE locks the order row and its hold row.
     row = conn.execute(
         "SELECT o.status, o.total_cents, h.id, h.user_id, h.status, "
-        "h.expires_at <= now(), d.starts_at, now() "
+        "h.expires_at <= now(), d.ends_at, now() "
         "FROM orders o "
         "JOIN holds h ON h.id = o.hold_id "
         "JOIN ticket_tiers t ON t.id = h.tier_id "
@@ -168,7 +176,7 @@ def _lock_order(conn, order_id, user_id):
         "hold_id": row[2],
         "hold_status": row[4],
         "hold_expired": row[5],
-        "drop_starts_at": row[6],
+        "drop_ends_at": row[6],
         "now": row[7],
     }
 
@@ -234,13 +242,13 @@ def pay_order(user_id, order_id, idem_key=None):
 def cancel_order(user_id, order_id):
     with get_conn() as conn:
         order = _lock_order(conn, order_id, user_id)
-        action = refund_policy(order["status"], order["drop_starts_at"], order["now"])
+        action = refund_policy(order["status"], order["drop_ends_at"], order["now"])
 
         if action == "already_done":
             return 200, {"order_id": order_id, "status": order["status"]}
 
         if action == "too_late":
-            raise ServiceError(409, "Refunds close 24 hours before the drop starts")
+            raise ServiceError(409, "Refunds are closed: the drop sales window has ended")
 
         if action == "release":
             release_hold(conn, order["hold_id"], "released")
