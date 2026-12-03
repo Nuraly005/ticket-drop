@@ -1,6 +1,7 @@
 import socket
 
 import psycopg
+import redis
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -20,6 +21,11 @@ def database_unavailable(request: Request, exc: psycopg.OperationalError):
     return JSONResponse(status_code=503, content={"detail": "Database unavailable"})
 
 
+
+@app.exception_handler(redis.exceptions.RedisError)
+def queue_unavailable(request: Request, exc: redis.exceptions.RedisError):
+    # ConnectionError and TimeoutError are both RedisError: no queue check -> no sale.
+    return JSONResponse(status_code=503, content={"detail": "Queue unavailable"})
 class Credentials(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=64)
