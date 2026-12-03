@@ -1,21 +1,31 @@
-
 import socket
 
-
-import jwt
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+import psycopg
+import redis
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+import orders_api
 import security
 import users_repo
-
-
+from deps import current_user, require_admin
 
 app = FastAPI(title="Ticket Drop")
-bearer = HTTPBearer()
+app.include_router(orders_api.router)
 
 
+@app.exception_handler(psycopg.OperationalError)
+def database_unavailable(request: Request, exc: psycopg.OperationalError):
+    # CP choice: if the database is unreachable we refuse instead of guessing.
+    return JSONResponse(status_code=503, content={"detail": "Database unavailable"})
+
+
+
+@app.exception_handler(redis.exceptions.RedisError)
+def queue_unavailable(request: Request, exc: redis.exceptions.RedisError):
+    # ConnectionError and TimeoutError are both RedisError: no queue check -> no sale.
+    return JSONResponse(status_code=503, content={"detail": "Queue unavailable"})
 class Credentials(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=64)
@@ -26,24 +36,6 @@ class Credentials(BaseModel):
         if len(value.encode()) > 72:
             raise ValueError("password is too long")
         return value
-
-
-def current_user(creds: HTTPAuthorizationCredentials = Depends(bearer)):
-    try:
-        payload = security.decode_token(creds.credentials)
-        user_id = int(payload["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
-    user = users_repo.get_by_id(user_id)
-    if user is None:
-        raise HTTPException(status_code=401, detail="User not found")
-    return user
-
-
-def require_admin(user: dict = Depends(current_user)):
-    if user["role"] != "admin":
-        raise HTTPException(status_code=403, detail="Admin only")
-    return user
 
 
 @app.get("/health")
