@@ -4,3 +4,4 @@ psycopg[binary]
 PyJWT
 bcrypt
 email-validator
+redis
