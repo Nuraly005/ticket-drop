@@ -6,3 +6,4 @@ bcrypt
 email-validator
 alembic
 sqlalchemy
+redis
