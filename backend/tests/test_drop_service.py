@@ -94,3 +94,10 @@ def test_join_scheduled_queue():
 def test_join_closed_queue():
     with pytest.raises(ValueError):
         validate_queue_join(DropStatus.CLOSED)
+        
+def test_drop_status_database_compatibility():
+    assert {status.value for status in DropStatus} == {
+        "scheduled",
+        "open",
+        "closed",
+    }
