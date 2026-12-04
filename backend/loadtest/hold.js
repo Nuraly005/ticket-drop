@@ -1,6 +1,11 @@
 import http from 'k6/http';
 import { check } from 'k6';
 
+// 201 = seat reserved, 409 = sold out / per-user limit, 403 = not admitted
+// (a user leaves the queue after a successful hold). These are correct
+// business answers; only 5xx or network errors are real failures.
+http.setResponseCallback(http.expectedStatuses(200, 201, 403, 409));
+
 export const options = {
   scenarios: {
     hold: {
@@ -39,5 +44,10 @@ export default function (data) {
   const res = http.post(`${BASE}/drops/${DROP_ID}/hold`,
     JSON.stringify({ tier_id: Number(TIER_ID), qty: 1 }),
     { headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'Idempotency-Key': `k6-${__VU}-${__ITER}` } });
-  check(res, { 'status is 201 or 409': (r) => r.status === 201 || r.status === 409 });
+  check(res, {
+    'no server error (status < 500)': (r) => r.status > 0 && r.status < 500,
+    'reserved (201)': (r) => r.status === 201,
+    'sold out or limit (409)': (r) => r.status === 409,
+    'not admitted (403)': (r) => r.status === 403,
+  });
 }
