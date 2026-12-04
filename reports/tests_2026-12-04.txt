@@ -1,0 +1,80 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\phoen\Documents\ticket-drop\backend
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, cov-7.1.0
+collected 166 items
+
+tests\test_admin_api.py ......                                           [  3%]
+tests\test_admission.py .......                                          [  7%]
+tests\test_auth.py ...........                                           [ 14%]
+tests\test_drop_service.py ...................                           [ 25%]
+tests\test_drops_api.py ..............................                   [ 43%]
+tests\test_drops_repo.py ...........                                     [ 50%]
+tests\test_health.py .                                                   [ 51%]
+tests\test_queue_service.py ..................                           [ 62%]
+tests\test_refund_policy.py .......                                      [ 66%]
+tests\test_schemas.py .....................                              [ 78%]
+tests\test_storage.py ................................                   [ 98%]
+tests\test_worker.py ...                                                 [100%]
+
+============================== warnings summary ===============================
+..\.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\phoen\Documents\ticket-drop\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_admin_api.py: 7 warnings
+tests/test_auth.py: 4 warnings
+tests/test_storage.py: 5 warnings
+  C:\Users\phoen\Documents\ticket-drop\.venv\Lib\site-packages\jwt\api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 20 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+    return self._jws.encode(
+
+tests/test_admin_api.py: 6 warnings
+tests/test_auth.py: 3 warnings
+tests/test_storage.py: 5 warnings
+  C:\Users\phoen\Documents\ticket-drop\.venv\Lib\site-packages\jwt\api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 20 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+    decoded = self.decode_complete(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.14.7-final-0 _______________
+
+Name                          Stmts   Miss  Cover   Missing
+-----------------------------------------------------------
+admin_api.py                     25      0   100%
+conftest.py                       0      0   100%
+db.py                             5      0   100%
+deps.py                          20      1    95%   20
+drop_service.py                  32      1    97%   29
+drops_repo.py                    58      0   100%
+drops_router.py                  54      1    98%   34
+export_openapi.py                16     16     0%   2-45
+idempotency.py                   20      0   100%
+main.py                          52      1    98%   60
+orders_api.py                    27      1    96%   22
+orders_service.py               110      8    93%   50, 99, 198-200, 214, 238, 248
+queue_service.py                 46      1    98%   124
+redis_client.py                   6      1    83%   21
+schemas.py                       32      0   100%
+security.py                      16      0   100%
+seed.py                          20     20     0%   2-52
+tests\test_admin_api.py          43      0   100%
+tests\test_admission.py          39      0   100%
+tests\test_auth.py               71      0   100%
+tests\test_drop_service.py       54      0   100%
+tests\test_drops_api.py         208      0   100%
+tests\test_drops_repo.py        106      0   100%
+tests\test_health.py              6      0   100%
+tests\test_queue_service.py      73      0   100%
+tests\test_refund_policy.py      18      0   100%
+tests\test_schemas.py            64      0   100%
+tests\test_storage.py           277      2    99%   36-37
+tests\test_worker.py             40      0   100%
+users_repo.py                    20     10    50%   6, 11-21, 25-30
+worker.py                        41     15    63%   22-23, 45-56, 59
+-----------------------------------------------------------
+TOTAL                          1599     78    95%
+Coverage HTML written to dir ../reports/coverage
+Required test coverage of 70% reached. Total coverage: 95.12%
+====================== 166 passed, 31 warnings in 23.63s ======================
