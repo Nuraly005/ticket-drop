@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket Drop — Demo</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #262b35; --text: #e7e9ee; --muted: #8b93a3;
+    --accent: #ff5a36; --ok: #2ecc71; --warn: #f5b041; --err: #ff4d4f; --info: #4ea1ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid var(--line); }
+  .brand { font-size: 20px; font-weight: 700; letter-spacing: .2px; }
+  .brand span { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 13px; }
+  header a { color: var(--info); text-decoration: none; margin-left: 16px; font-size: 13px; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding: 20px 28px; max-width: 1400px; margin: 0 auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+  .card h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+  input { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: #0c0e12; color: var(--text); font: inherit; }
+  button { cursor: pointer; border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 600; background: var(--accent); color: #fff; }
+  button.secondary { background: #262b35; color: var(--text); }
+  button.small { padding: 6px 10px; font-size: 12px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .who { margin-top: 10px; font-size: 13px; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .open { background: rgba(46,204,113,.15); color: var(--ok); }
+  .scheduled { background: rgba(245,176,65,.15); color: var(--warn); }
+  .closed { background: rgba(255,77,79,.15); color: var(--err); }
+  .drops { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .drop { background: #12151b; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .drop h3 { margin: 0; font-size: 16px; }
+  .meta { color: var(--muted); font-size: 12px; margin: 4px 0 10px; }
+  .tier { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px dashed var(--line); }
+  .tier b { font-size: 13px; }
+  .bar { height: 6px; background: #262b35; border-radius: 4px; overflow: hidden; margin-top: 4px; width: 140px; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { background: #12151b; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .stat b { display: block; font-size: 20px; }
+  .stat span { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  #log { overflow-wrap: anywhere; font: 12px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; max-height: 340px; overflow: auto; }
+  .entry { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .code { font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-right: 6px; }
+  .c2 { background: rgba(46,204,113,.15); color: var(--ok); }
+  .c4 { background: rgba(245,176,65,.15); color: var(--warn); }
+  .c5 { background: rgba(255,77,79,.15); color: var(--err); }
+  .hint { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+  .replicas { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .replica { font: 11px ui-monospace, Consolas, monospace; background: #12151b; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand">Ticket<span>Drop</span></div>
+    <div class="sub">Demo client for the distributed backend · CSS4004</div>
+  </div>
+  <div><a href="/docs">Swagger API</a><a href="https://github.com/Nuraly005/ticket-drop" target="_blank" rel="noopener">GitHub</a></div>
+</header>
+
+<main>
+  <aside>
+    <div class="card">
+      <h2>Account</h2>
+      <label for="email">Email</label>
+      <input id="email" value="admin@example.com" autocomplete="username">
+      <label for="password">Password</label>
+      <input id="password" type="password" value="Admin12345!" autocomplete="current-password">
+      <div class="row">
+        <button id="loginBtn">Log in</button>
+        <button id="registerBtn" class="secondary">Register</button>
+        <button id="logoutBtn" class="secondary">Log out</button>
+      </div>
+      <div class="who" id="who">Not logged in</div>
+    </div>
+
+    <div class="card">
+      <h2>Load balancing</h2>
+      <div class="hint">Calls /health 6 times through nginx and shows which backend replica answered.</div>
+      <div class="row"><button id="healthBtn" class="secondary small">Check replicas</button></div>
+      <div class="replicas" id="replicas"></div>
+    </div>
+
+    <div class="card" id="adminCard" hidden>
+      <h2>Admin stats</h2>
+      <div class="stats" id="stats"></div>
+      <div class="row"><button id="statsBtn" class="secondary small">Refresh</button></div>
+    </div>
+  </aside>
+
+  <section>
+    <div class="card">
+      <h2>Drops</h2>
+      <div class="hint">Flow: join the queue → reserve a seat (5-minute hold, Idempotency-Key is sent automatically) → pay.</div>
+      <div class="drops" id="drops" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>My tickets</h2>
+      <div id="tickets"><div class="empty">Log in to see your orders.</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Request log</h2>
+      <div id="log"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const state = { token: null, user: null };
+try { state.token = localStorage.getItem("td_token"); } catch (e) {}
+
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = (cents) => (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 0 }) + " ₸";
+
+function log(method, path, status, body) {
+  const cls = status >= 500 || status === 0 ? "c5" : status >= 400 ? "c4" : "c2";
+  const detail = body && typeof body === "object" ? (body.detail ?? JSON.stringify(body)) : body;
+  const el = document.createElement("div");
+  el.className = "entry";
+  el.innerHTML = `<span class="code ${cls}">${status || "ERR"}</span>${esc(method)} ${esc(path)}<div class="hint">${esc(String(detail ?? "").slice(0, 220))}</div>`;
+  $("log").prepend(el);
+}
+
+async function api(method, path, { body, headers = {}, quiet = false } = {}) {
+  const h = { ...headers };
+  if (body !== undefined) h["Content-Type"] = "application/json";
+  if (state.token) h["Authorization"] = "Bearer " + state.token;
+  let status = 0, data = null;
+  try {
+    const res = await fetch(path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined });
+    status = res.status;
+    const text = await res.text();
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  } catch (e) { data = String(e); }
+  if (!quiet) log(method, path, status, data);
+  return { status, data };
+}
+
+async function loadMe() {
+  if (!state.token) { state.user = null; renderWho(); return; }
+  const r = await api("GET", "/me", { quiet: true });
+  if (r.status === 200) { state.user = r.data; } else { setToken(null); }
+  renderWho();
+}
+
+function setToken(t) {
+  state.token = t;
+  try { t ? localStorage.setItem("td_token", t) : localStorage.removeItem("td_token"); } catch (e) {}
+}
+
+function renderWho() {
+  const u = state.user;
+  $("who").innerHTML = u ? `Logged in as <b>${esc(u.email)}</b> <span class="pill ${u.role === "admin" ? "open" : "scheduled"}">${esc(u.role)}</span>` : "Not logged in";
+  $("adminCard").hidden = !(u && u.role === "admin");
+  if (u && u.role === "admin") loadStats();
+  loadTickets();
+}
+
+async function login() {
+  const r = await api("POST", "/auth/login", { body: { email: $("email").value.trim(), password: $("password").value } });
+  if (r.status === 200) { setToken(r.data.access_token); await loadMe(); await loadDrops(); }
+}
+
+async function register() {
+  const r = await api("POST", "/auth/register", { body: { email: $("email").value.trim(), password: $("password").value } });
+  if (r.status === 201) await login();
+}
+
+function logout() { setToken(null); state.user = null; renderWho(); loadDrops(); }
+
+async function loadDrops() {
+  const r = await api("GET", "/drops", { quiet: true });
+  const box = $("drops");
+  if (r.status !== 200 || !Array.isArray(r.data)) { box.innerHTML = `<div class="empty">Could not load drops (${r.status}).</div>`; return; }
+  if (!r.data.length) { box.innerHTML = `<div class="empty">No drops yet.</div>`; return; }
+  box.innerHTML = r.data.map((d) => {
+    const tiers = (d.tiers || []).map((t) => {
+      const pct = t.total_qty ? Math.round((t.available_qty / t.total_qty) * 100) : 0;
+      return `<div class="tier">
+        <div><b>${esc(t.name)}</b> · ${money(t.price_cents)}
+          <div class="hint">${t.available_qty} / ${t.total_qty} left</div>
+          <div class="bar"><i style="width:${pct}%"></i></div></div>
+        <button class="small" data-hold="${d.id}" data-tier="${t.id}" ${state.token ? "" : "disabled"}>Reserve 1</button>
+      </div>`;
+    }).join("");
+    return `<div class="drop">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h3>${esc(d.title)}</h3><span class="pill ${esc(d.status)}">${esc(d.status)}</span></div>
+      <div class="meta">${esc(d.city)} · ${new Date(d.starts_at).toLocaleString()} → ${new Date(d.ends_at).toLocaleString()} · max ${d.max_per_user}/user</div>
+      <div class="row" style="margin:0 0 6px">
+        <button class="secondary small" data-join="${d.id}" ${state.token ? "" : "disabled"}>Join queue</button>
+        <button class="secondary small" data-pos="${d.id}" ${state.token ? "" : "disabled"}>My position</button>
+      </div>
+      ${tiers}
+    </div>`;
+  }).join("");
+}
+
+async function loadTickets() {
+  const box = $("tickets");
+  if (!state.token) { box.innerHTML = `<div class="empty">Log in to see your orders.</div>`; return; }
+  const r = await api("GET", "/me/tickets", { quiet: true });
+  if (r.status !== 200 || !Array.isArray(r.data)) { box.innerHTML = `<div class="empty">Could not load orders (${r.status}).</div>`; return; }
+  if (!r.data.length) { box.innerHTML = `<div class="empty">No orders yet.</div>`; return; }
+  box.innerHTML = `<table><thead><tr><th>Order</th><th>Status</th><th>Qty</th><th>Total</th><th>Hold</th><th></th></tr></thead><tbody>${
+    r.data.map((o) => `<tr>
+      <td>#${o.order_id}</td>
+      <td><span class="pill ${o.order_status === "paid" ? "open" : o.order_status === "pending" ? "scheduled" : "closed"}">${esc(o.order_status)}</span></td>
+      <td>${o.qty ?? ""}</td><td>${money(o.total_cents)}</td><td class="hint">${esc(o.hold_status ?? "")}</td>
+      <td style="text-align:right">
+        ${o.order_status === "pending" ? `<button class="small" data-pay="${o.order_id}">Pay</button>` : ""}
+        ${["pending", "paid"].includes(o.order_status) ? `<button class="secondary small" data-cancel="${o.order_id}">Cancel</button>` : ""}
+      </td></tr>`).join("")
+  }</tbody></table>`;
+}
+
+async function loadStats() {
+  const r = await api("GET", "/admin/stats", { quiet: true });
+  if (r.status !== 200 || !r.data) { $("stats").innerHTML = `<div class="empty">No access (${r.status}).</div>`; return; }
+  const labels = { users: "Users", drops: "Drops", open_drops: "Open drops", tickets_taken: "Tickets taken", active_holds: "Active holds", expired_holds: "Expired holds", paid_orders: "Paid orders", revenue_cents: "Revenue", refunds: "Refunds" };
+  $("stats").innerHTML = Object.entries(r.data).map(([k, v]) =>
+    `<div class="stat"><b>${k === "revenue_cents" ? money(v) : esc(v)}</b><span>${esc(labels[k] || k)}</span></div>`).join("");
+}
+
+async function refreshAll() { await loadDrops(); await loadTickets(); if (state.user && state.user.role === "admin") await loadStats(); }
+
+async function checkReplicas() {
+  $("replicas").innerHTML = "";
+  for (let i = 0; i < 6; i++) {
+    const r = await api("GET", "/health", { quiet: true });
+    const el = document.createElement("span");
+    el.className = "replica";
+    el.textContent = r.data && r.data.instance ? r.data.instance : "error " + r.status;
+    $("replicas").append(el);
+  }
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.join) { await api("POST", `/drops/${b.dataset.join}/queue/join`); }
+  else if (b.dataset.pos) { await api("GET", `/drops/${b.dataset.pos}/queue/position`); }
+  else if (b.dataset.hold) {
+    const key = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+    await api("POST", `/drops/${b.dataset.hold}/hold`, { body: { tier_id: Number(b.dataset.tier), qty: 1 }, headers: { "Idempotency-Key": key } });
+    await refreshAll();
+  }
+  else if (b.dataset.pay) { await api("POST", `/orders/${b.dataset.pay}/pay`); await refreshAll(); }
+  else if (b.dataset.cancel) { await api("DELETE", `/orders/${b.dataset.cancel}`); await refreshAll(); }
+});
+
+$("loginBtn").onclick = login;
+$("registerBtn").onclick = register;
+$("logoutBtn").onclick = logout;
+$("healthBtn").onclick = checkReplicas;
+$("statsBtn").onclick = loadStats;
+
+loadMe().then(loadDrops);
+</script>
+</body>
+</html>
