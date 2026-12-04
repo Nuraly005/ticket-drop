@@ -1,0 +1,14 @@
+=== Fault-injection run 2026-12-04T02:08:27+05:00 ===
+--- setting up drop in database ---
+Using drop=5 tier=5
+--- admitting user to queue in Redis ---
+--- sending first purchase, will restart db in 0.2s ---
+ Container ticket-drop-db-1 Restarting 
+ Container ticket-drop-db-1 Started 
+First attempt HTTP: 403
+--- waiting for db to be healthy ---
+db is healthy after 1s
+Second attempt HTTP: 403
+{"detail":"You are not admitted from the queue yet"}
+idempotency_keys rows for this key: 0
+FAIL: expected 1 idempotency record, got 0

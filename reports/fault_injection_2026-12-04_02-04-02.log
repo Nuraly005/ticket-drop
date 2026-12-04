@@ -1,0 +1,2 @@
+=== Fault-injection run 2026-12-04T02:04:02+05:00 ===
+jq: error (at <stdin>:0): Cannot index object with number
