@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 import orders_api
+import admin_api
 import security
 import users_repo
 from deps import current_user, require_admin
@@ -16,6 +17,7 @@ from drops_router import create_drops_router
 app = FastAPI(title="Ticket Drop")
 
 app.include_router(orders_api.router)
+app.include_router(admin_api.router)
 
 app.include_router(
     create_drops_router(

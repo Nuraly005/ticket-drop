@@ -41,6 +41,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-ticket}:${POSTGRES_PASSWORD:-ticket}@db:5432/${POSTGRES_DB:-ticketdrop}
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      ADMISSION_WINDOW: ${ADMISSION_WINDOW:-20}
     depends_on:
       db:
         condition: service_healthy
@@ -56,6 +57,20 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  worker:
+    build: ./backend
+    command: python worker.py
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ticket}:${POSTGRES_PASSWORD:-ticket}@db:5432/${POSTGRES_DB:-ticketdrop}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    networks: [internal]
 
   nginx:
     image: nginx:1.27

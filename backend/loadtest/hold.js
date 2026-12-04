@@ -26,9 +26,10 @@ export function setup() {
     const email = `k6-${Date.now()}-${i}@test.com`;
     http.post(`${BASE}/auth/register`, JSON.stringify({ email, password: 'Password123!' }), { headers: { 'Content-Type': 'application/json' } });
     const r = http.post(`${BASE}/auth/login`, JSON.stringify({ email, password: 'Password123!' }), { headers: { 'Content-Type': 'application/json' } });
-    tokens.push(r.json('access_token'));
-    
-    // Добавляем каждого пользователя в очередь в Redis, чтобы пройти проверку
+    const token = r.json('access_token');
+    // Join the queue first, otherwise hold returns 403 (not admitted).
+    http.post(`${BASE}/drops/${DROP_ID}/queue/join`, null, { headers: { Authorization: `Bearer ${token}` } });
+    tokens.push(token);
   }
   return { tokens };
 }
@@ -36,7 +37,7 @@ export function setup() {
 export default function (data) {
   const token = data.tokens[__VU % data.tokens.length];
   const res = http.post(`${BASE}/drops/${DROP_ID}/hold`,
-    JSON.stringify({ tier_id: TIER_ID, qty: 1 }),
+    JSON.stringify({ tier_id: Number(TIER_ID), qty: 1 }),
     { headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'Idempotency-Key': `k6-${__VU}-${__ITER}` } });
   check(res, { 'status is 201 or 409': (r) => r.status === 201 || r.status === 409 });
 }
