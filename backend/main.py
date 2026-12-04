@@ -10,23 +10,43 @@ import orders_api
 import security
 import users_repo
 from deps import current_user, require_admin
+from drops_router import create_drops_router
+
 
 app = FastAPI(title="Ticket Drop")
-import admin_api
+
 app.include_router(orders_api.router)
-app.include_router(admin_api.router)
+
+app.include_router(
+    create_drops_router(
+        current_user=current_user,
+        require_admin=require_admin
+    )
+)
+
 
 @app.exception_handler(psycopg.OperationalError)
-def database_unavailable(request: Request, exc: psycopg.OperationalError):
-    # CP choice: if the database is unreachable we refuse instead of guessing.
-    return JSONResponse(status_code=503, content={"detail": "Database unavailable"})
-
+def database_unavailable(
+    request: Request,
+    exc: psycopg.OperationalError
+):
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "Database unavailable"}
+    )
 
 
 @app.exception_handler(redis.exceptions.RedisError)
-def queue_unavailable(request: Request, exc: redis.exceptions.RedisError):
-    # ConnectionError and TimeoutError are both RedisError: no queue check -> no sale.
-    return JSONResponse(status_code=503, content={"detail": "Queue unavailable"})
+def queue_unavailable(
+    request: Request,
+    exc: redis.exceptions.RedisError
+):
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "Queue unavailable"}
+    )
+
+
 class Credentials(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=64)
@@ -47,27 +67,44 @@ def health():
 @app.post("/auth/register", status_code=201)
 def register(data: Credentials):
     user = users_repo.create_user(
-        data.email.lower(), security.hash_password(data.password)
+        data.email.lower(),
+        security.hash_password(data.password)
     )
+
     if user is None:
-        raise HTTPException(status_code=409, detail="Email already registered")
+        raise HTTPException(
+            status_code=409,
+            detail="Email already registered"
+        )
+
     return user
 
 
 @app.post("/auth/login")
 def login(data: Credentials):
     user = users_repo.get_by_email(data.email.lower())
+
     if user is None or not security.verify_password(
-        data.password, user["password_hash"]
+        data.password,
+        user["password_hash"]
     ):
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password"
+        )
+
     token = security.create_token(user["id"], user["role"])
+
     return {"access_token": token, "token_type": "bearer"}
 
 
 @app.get("/me")
 def me(user: dict = Depends(current_user)):
-    return {"id": user["id"], "email": user["email"], "role": user["role"]}
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "role": user["role"]
+    }
 
 
 @app.get("/admin/ping")
