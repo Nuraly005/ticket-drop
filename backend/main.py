@@ -1,9 +1,10 @@
 import socket
+from pathlib import Path
 
 import psycopg
 import redis
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 import orders_api
@@ -59,6 +60,12 @@ class Credentials(BaseModel):
         if len(value.encode()) > 72:
             raise ValueError("password is too long")
         return value
+
+
+@app.get("/", include_in_schema=False)
+def demo_ui():
+    # Static demo client (no build step): open http://localhost:8080/
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
 @app.get("/health")
