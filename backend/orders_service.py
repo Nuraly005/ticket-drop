@@ -83,8 +83,8 @@ def _create_hold_tx(user_id, drop_id, tier_id, qty, idem_key):
         if saved is not None:
             return True, saved[0], saved[1]
 
-        # Redis errors propagate and become 503 (see main.py).
-        if False:
+               # Redis errors propagate and become 503 (see main.py).
+        if not queue_service.is_admitted(drop_id, user_id):
             raise ServiceError(403, "You are not admitted from the queue yet")
 
                 # A drop is open inside its sales window (starts_at..ends_at) unless

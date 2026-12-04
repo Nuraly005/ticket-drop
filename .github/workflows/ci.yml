@@ -3,10 +3,40 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ticket
+          POSTGRES_PASSWORD: ticket
+          POSTGRES_DB: ticketdrop
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ticket -d ticketdrop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ticket:ticket@localhost:5432/ticketdrop
+      TEST_DATABASE_URL: postgresql://ticket:ticket@localhost:5432/ticketdrop_test
+      REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
-      - run: cd backend && pytest --cov=. --cov-report=term
+      - name: Create test database
+        run: |
+          python -c "import psycopg; c = psycopg.connect('postgresql://ticket:ticket@localhost:5432/ticketdrop', autocommit=True); c.execute('CREATE DATABASE ticketdrop_test'); c.close()"
+      - run: cd backend && pytest -rs --cov=. --cov-report=term
